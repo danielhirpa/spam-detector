@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Email Spam Detector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 p-6">
+  <div class="max-w-3xl mx-auto space-y-6">
+    <h1 class="text-2xl font-bold border-b border-slate-800 pb-3">Email Spam Detector (NLP)</h1>
+
+    <div id="errorBox" class="hidden bg-rose-950 border border-rose-700 text-rose-200 px-4 py-2 rounded text-sm"></div>
+
+    <!-- Metrics -->
+    <section class="grid grid-cols-3 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+        <p class="text-xs text-slate-400">Accuracy</p>
+        <p id="accVal" class="text-2xl font-bold mt-1">--</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+        <p class="text-xs text-slate-400">Precision</p>
+        <p id="precVal" class="text-2xl font-bold text-indigo-400 mt-1">--</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+        <p class="text-xs text-slate-400">Recall</p>
+        <p id="recVal" class="text-2xl font-bold text-emerald-400 mt-1">--</p>
+      </div>
+    </section>
+
+    <!-- Email Input -->
+    <form id="spamForm" class="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-4">
+      <label for="emailInput" class="block text-sm font-medium">Paste Email Subject &amp; Body</label>
+      <textarea id="emailInput" rows="5" required placeholder="Enter an email message to check for spam..."
+        class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm"></textarea>
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-sm font-medium">
+        Analyze Email
+      </button>
+
+      <div id="resultBox" class="hidden pt-3 border-t border-slate-800 space-y-1 text-sm">
+        <p>Prediction: <span id="predLabel" class="font-bold"></span> (<span id="predProb"></span> spam)</p>
+        <p class="text-xs text-slate-400">Preprocessed text: <span id="cleanedText" class="font-mono"></span></p>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+
+    async function loadMetrics() {
+      try {
+        const res = await fetch(`${API}/metrics`);
+        if (!res.ok) throw new Error();
+        const m = await res.json();
+        accVal.textContent = `${(m.accuracy * 100).toFixed(1)}%`;
+        precVal.textContent = `${(m.precision * 100).toFixed(1)}%`;
+        recVal.textContent = `${(m.recall * 100).toFixed(1)}%`;
+      } catch {
+        errorBox.textContent = "Cannot connect to FastAPI at http://127.0.0.1:8000.";
+        errorBox.classList.remove("hidden");
+      }
+    }
+
+    spamForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.classList.add("hidden");
+      try {
+        const res = await fetch(`${API}/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email_text: emailInput.value }),
+        });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        resultBox.classList.remove("hidden");
+        predLabel.textContent = data.label;
+        predLabel.className = data.is_spam ? "font-bold text-rose-400" : "font-bold text-emerald-400";
+        predProb.textContent = `${(data.spam_probability * 100).toFixed(1)}%`;
+        cleanedText.textContent = data.cleaned_preview;
+      } catch {
+        errorBox.textContent = "Failed to classify email. Make sure FastAPI is running on port 8000.";
+        errorBox.classList.remove("hidden");
+      }
+    });
+
+    loadMetrics();
+  </script>
+</body>
+</html>
